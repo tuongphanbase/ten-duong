@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tên đường kể chuyện</title>
+  <meta name="description" content="Bấm vào một con đường ở Hà Nội hay TP.HCM để xem tên đường mang tên ai hay sự kiện gì, và những đường cùng tên ở các tỉnh khác.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Tên đường kể chuyện</h1>
+    <div class="tools">
+      <button data-city="hn" class="city">Hà Nội</button>
+      <button data-city="hcm" class="city">TP.HCM</button>
+      <form id="search" autocomplete="off">
+        <input id="q" type="search" placeholder="Tìm đường trong vùng đang xem…" aria-label="Tìm đường">
+      </form>
+    </div>
+  </header>
+  <main>
+    <div id="map" aria-label="Bản đồ"></div>
+    <aside id="panel" aria-live="polite">
+      <div id="panel-body">
+        <p class="hint">Bấm vào một con đường trên bản đồ (phóng to đủ gần) để xem tên đường mang tên ai hay sự kiện gì.</p>
+      </div>
+      <footer class="credits">
+        Bản đồ và dữ liệu đường: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">những người đóng góp OpenStreetMap</a>, giấy phép ODbL.
+        Thông tin nhân vật, sự kiện: <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (CC0).
+        Đoạn tóm tắt: <a href="https://vi.wikipedia.org/" target="_blank" rel="noopener">Wikipedia tiếng Việt</a>, giấy phép <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.vi" target="_blank" rel="noopener">CC BY-SA 4.0</a>.
+        Dữ liệu được lấy trực tiếp mỗi lần bấm, nên luôn theo bản mới nhất của các nguồn trên.
+        <a href="https://github.com/tuongphanbase/ten-duong" target="_blank" rel="noopener">Mã nguồn</a>.
+      </footer>
+    </aside>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
