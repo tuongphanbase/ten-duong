@@ -2,7 +2,7 @@ import {
   norm, honoreeFromName, nearbyQuery, streetQuery, searchQuery, sameNameQuery,
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
-} from './lib.js';
+} from './lib.js?v=3';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
