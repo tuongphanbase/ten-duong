@@ -6,6 +6,7 @@ import {
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
 ];
 const WD = 'https://www.wikidata.org/w/api.php';
@@ -41,17 +42,25 @@ function cacheSet(key, d) {
   try { localStorage.setItem('td:' + key, JSON.stringify({ t: Date.now(), d })); } catch { /* đầy bộ nhớ thì thôi */ }
 }
 
+// Thử lần lượt các máy chủ Overpass; máy chủ nào vừa trả lỗi thì để xuống cuối.
 async function overpass(q) {
-  let last;
-  for (const url of OVERPASS) {
+  const errs = [];
+  const order = [...OVERPASS].sort((a, b) => (badServer.get(a) || 0) - (badServer.get(b) || 0));
+  for (const url of order) {
+    const host = new URL(url).host;
     try {
       const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }) });
-      if (!r.ok) throw new Error('Overpass trả lỗi ' + r.status);
+      if (!r.ok) throw new Error(`${host} trả lỗi ${r.status}`);
+      badServer.delete(url);
       return await r.json();
-    } catch (e) { last = e; }
+    } catch (e) {
+      badServer.set(url, Date.now());
+      errs.push(e.message.includes(host) ? e.message : `${host}: ${e.message}`);
+    }
   }
-  throw last;
+  throw new Error('các máy chủ Overpass đều bận: ' + errs.join('; '));
 }
+const badServer = new Map();
 
 async function wd(params) {
   const u = new URL(WD);
@@ -240,7 +249,7 @@ document.getElementById('search').addEventListener('submit', async (ev) => {
   const myId = ++requestId;
   panel.innerHTML = '<p><span class="spin"></span>Đang tìm…</p>';
   try {
-    const bbox = map.getZoom() < 12 ? viewBbox(0) : viewBbox(2);
+    const bbox = viewBbox(map.getZoom() < 13 ? 0 : 0.5);
     const j = await overpass(searchQuery(text, bbox));
     if (myId !== requestId) return;
     const byName = new Map();
