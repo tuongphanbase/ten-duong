@@ -24,13 +24,13 @@ let hang = false;
 const store = {};
 globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
 let mapHandlers = {};
-const layer = () => ({ addTo() { return this; }, clearLayers() {}, bindTooltip() { return this; } });
+const layer = () => ({ addTo() { return this; }, clearLayers() {}, bindTooltip() { return this; }, setStyle() { return this; } });
 globalThis.L = {
   map: () => ({
-    setView() { return this; }, on(t, f) { mapHandlers[t] = f; }, getZoom: () => 16,
+    setView() { return this; }, on(t, f) { mapHandlers[t] = f; }, getZoom: () => 16, getCenter: () => ({ lat: 21.03, lng: 105.85 }),
     getBounds: () => ({ pad: () => ({ getSouth: () => 21, getWest: () => 105.8, getNorth: () => 21.1, getEast: () => 105.9 }) }),
   }),
-  tileLayer: layer, layerGroup: layer, polyline: layer, circleMarker: layer,
+  tileLayer: layer, layerGroup: layer, polyline: layer, circleMarker: layer, canvas: () => ({}),
 };
 
 const way = { type: 'way', id: 5, tags: { name: 'Phố Lê Lợi' }, geometry: [{ lat: 21.03, lon: 105.85 }, { lat: 21.031, lon: 105.851 }] };

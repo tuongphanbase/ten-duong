@@ -2,9 +2,9 @@ import {
   norm, honoreeFromName, nearbyQuery, streetQuery, searchQuery, sameNameQuery,
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
-  commonsThumb,
-} from './lib.js?v=5';
-import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=5';
+  commonsThumb, CATEGORIES,
+} from './lib.js?v=6';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=6';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -269,12 +269,14 @@ function sameHtml(core) {
 }
 
 async function showStatic(street, myId) {
+  showingOverview = false;
   drawStatic(street);
   const p = street.q ? data.people[street.q] : null;
   const built = data.meta?.built ? new Date(data.meta.built).toLocaleDateString('vi-VN') : '';
-  panel.innerHTML = `<h2>${esc(street.n)}</h2><div id="who"></div><div id="same">${sameHtml(street.c)}</div>
+  panel.innerHTML = `<p class="small"><button id="back">← Tổng quan</button></p><h2>${esc(street.n)}</h2><div id="who"></div><div id="same">${sameHtml(street.c)}</div>
     <p class="small">Dữ liệu dựng sẵn ngày ${esc(built)}, cập nhật mỗi tuần.</p>`;
   const whoEl = panel.querySelector('#who');
+  panel.querySelector('#back').addEventListener('click', showOverview);
   const sameBtn = panel.querySelector('#same-map');
   if (sameBtn) sameBtn.addEventListener('click', () => showSameName(street.c, panel.querySelector('#same'), requestId));
   if (!sameHtml(street.c)) {
@@ -307,9 +309,108 @@ function afterPerson() {}
 
 let baseReady = loadBase();
 
+// ---------- tô màu theo loại nhân vật, thống kê ----------
+const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+const renderer = L.canvas({ padding: 0.5 });
+const colorLayer = L.layerGroup().addTo(map);
+const colorLines = [];
+const drawnCities = new Set();
+const filter = { cats: new Set(CATEGORIES.map((c) => c.id)), women: false, cen: null };
+
+function visible(p) {
+  return filter.cats.has(p.cat) && (!filter.women || p.f) && (filter.cen == null || p.cen === filter.cen);
+}
+
+function applyFilter() {
+  for (const x of colorLines) x.line.setStyle({ opacity: visible(x.p) ? 0.85 : 0 });
+}
+
+async function drawCity(key) {
+  if (drawnCities.has(key)) return;
+  drawnCities.add(key);
+  const streets = await loadCity(key);
+  if (!streets) return;
+  for (const st of streets) {
+    const p = st.q && data.people[st.q];
+    if (!p) continue;
+    for (const g of st.g) {
+      const line = L.polyline(toLatLngs(g), { renderer, color: CAT[p.cat]?.color || '#999', weight: 4, opacity: visible(p) ? 0.85 : 0, interactive: false });
+      line.addTo(colorLayer);
+      colorLines.push({ line, p, city: key });
+    }
+  }
+  if (showingOverview) showOverview();
+}
+
+function cityStats(key) {
+  const streets = data.cities[key];
+  if (!streets) return null;
+  const by = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0]));
+  let withP = 0, women = 0, men = 0;
+  for (const st of streets) {
+    const p = st.q && data.people[st.q];
+    if (!p) continue;
+    withP++; by[p.cat]++;
+    if (p.cat !== 'sukien') { if (p.f) women++; else men++; }
+  }
+  return { total: streets.length, withP, by, women, people: women + men };
+}
+
+let showingOverview = false;
+function overviewHtml() {
+  const parts = [];
+  for (const [key, c] of Object.entries(data.meta?.cities || {})) {
+    const st = cityStats(key);
+    if (!st) continue;
+    const pct = st.people ? Math.round((st.women / st.people) * 100) : 0;
+    parts.push(`<h3>${esc(c.name)}</h3>
+      <p class="small">${st.total} tên đường mang tên người hay sự kiện (đã bỏ ngõ, hẻm, đường số), tìm được ${st.withP} nhân vật, sự kiện.
+      Đường mang tên phụ nữ: <b>${st.women}</b> trên ${st.people} đường mang tên người (${pct}%).</p>
+      <ul class="list">${CATEGORIES.map((k) => `<li><span class="sw" style="background:${k.color}"></span>${esc(k.name)}: ${st.by[k.id]}</li>`).join('')}</ul>`);
+  }
+  const built = data.meta?.built ? new Date(data.meta.built).toLocaleDateString('vi-VN') : '';
+  return `<p class="hint">Bấm vào một con đường để xem tên đường mang tên ai. Màu cho biết loại nhân vật.</p>
+    <div class="legend">${CATEGORIES.map((k) => `<label><input type="checkbox" class="cat" value="${k.id}" ${filter.cats.has(k.id) ? 'checked' : ''}><span class="sw" style="background:${k.color}"></span>${esc(k.name)}</label>`).join('')}
+    <label><input type="checkbox" id="women" ${filter.women ? 'checked' : ''}> Chỉ đường mang tên phụ nữ</label></div>
+    <div id="timeline"></div>
+    ${parts.join('') || '<p class="small"><span class="spin"></span>Đang tải dữ liệu…</p>'}
+    <p class="small">Loại nhân vật được đoán tự động từ mô tả và nghề nghiệp trên Wikidata, có thể sai. Dữ liệu dựng ngày ${esc(built)}.</p>`;
+}
+
+function showOverview() {
+  if (!data.meta) return;
+  showingOverview = true;
+  streetLayer.clearLayers();
+  panel.innerHTML = overviewHtml();
+  panel.querySelectorAll('input.cat').forEach((cb) => cb.addEventListener('change', () => {
+    if (cb.checked) filter.cats.add(cb.value); else filter.cats.delete(cb.value);
+    applyFilter();
+  }));
+  const w = panel.querySelector('#women');
+  if (w) w.addEventListener('change', () => { filter.women = w.checked; applyFilter(); });
+  renderTimeline(panel.querySelector('#timeline'));
+}
+
+// Chỗ để dòng thời gian gắn vào.
+function renderTimeline() {}
+
+baseReady.then((meta) => {
+  if (!meta) return;
+  showOverview();
+  const c = map.getCenter();
+  drawCity(cityAt(c.lat, c.lng) || 'hn');
+});
+map.on('moveend', () => {
+  if (!data.meta) return;
+  const c = map.getCenter();
+  const k = cityAt(c.lat, c.lng);
+  if (k) drawCity(k);
+});
+
 // ---------- sự kiện ----------
 map.on('click', async (ev) => {
   const myId = newRequest();
+  showingOverview = false;
   if (map.getZoom() < MIN_ZOOM) {
     panel.innerHTML = '<p class="hint">Phóng to thêm để chọn một con đường.</p>';
     return;

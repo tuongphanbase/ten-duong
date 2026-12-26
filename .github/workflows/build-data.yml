@@ -30,4 +30,5 @@ jobs:
           git add data/
           if git diff --cached --quiet; then echo "Không có gì mới"; exit 0; fi
           git commit -m "Cập nhật dữ liệu tên đường"
+          git pull --rebase
           git push

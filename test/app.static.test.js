@@ -50,3 +50,11 @@ test('bấm chỗ không có đường trong thành phố thì không gọi Over
   assert.match(el('panel-body').innerHTML, /không có đường mang tên/);
   assert.ok(!calls.some((c) => c.includes('interpreter')));
 });
+
+test('tổng quan có thống kê và chú thích màu', async () => {
+  await el('back').listeners.click();
+  const html = el('panel-body').innerHTML;
+  assert.match(html, /Hà Nội/);
+  assert.match(html, /Vua chúa/);
+  assert.match(html, /phụ nữ: <b>0<\/b> trên 1/);
+});

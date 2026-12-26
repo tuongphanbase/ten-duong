@@ -37,3 +37,6 @@ ul.list li button { background: none; border: none; padding: 0; color: #8a3a22; 
   #map { min-height: 55vh; }
   #panel { width: 100%; border-left: none; border-top: 1px solid #e3d9cf; max-height: 45vh; }
 }
+.sw { display: inline-block; width: .9em; height: .9em; border-radius: 2px; margin-right: .35rem; vertical-align: -1px; }
+.legend label { display: block; font-size: .88rem; padding: .12rem 0; cursor: pointer; }
+.legend input { margin-right: .3rem; }
