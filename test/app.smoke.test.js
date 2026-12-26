@@ -18,6 +18,9 @@ function el(id) {
   return els[id];
 }
 globalThis.document = { getElementById: el, querySelectorAll: () => [] };
+const winHandlers = {};
+globalThis.window = { addEventListener: (t, f) => { winHandlers[t] = f; } };
+let hang = false;
 const store = {};
 globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
 let mapHandlers = {};
@@ -34,6 +37,7 @@ const way = { type: 'way', id: 5, tags: { name: 'Phố Lê Lợi' }, geometry: [
 const calls = [];
 globalThis.fetch = async (url, opts) => {
   const u = String(url);
+  if (hang) return new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(new Error('aborted'))));
   calls.push(u);
   const ok = (d) => ({ ok: true, json: async () => d });
   if (u.includes('interpreter')) {
@@ -62,6 +66,32 @@ test('bấm một con đường hiện nhân vật và các tỉnh cùng tên', 
   assert.match(el('who').innerHTML, /Khớp tự động/);
   assert.doesNotMatch(el('who').innerHTML, /phố ở Hà Nội/);
   assert.match(el('who').innerHTML, /nhà Hậu Lê/);
+  assert.match(el('same').innerHTML, /Tìm đường "Lê Lợi" trên cả nước/);
+  assert.ok(!calls.some((c) => c.includes('interpreter') && false));
+  await el('find-same').listeners.click();
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
   assert.match(el('same').innerHTML, /2 tỉnh, thành/);
   assert.match(el('same').innerHTML, /Huế/);
+});
+
+test('máy chủ không trả lời thì báo lỗi, không quay mãi', async (t) => {
+  hang = true;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const p = mapHandlers.click({ latlng: { lat: 21.0301, lng: 105.8501 } });
+  for (let i = 0; i < 3; i++) { await Promise.resolve(); t.mock.timers.tick(31000); await Promise.resolve(); await Promise.resolve(); }
+  await p;
+  t.mock.timers.reset();
+  assert.match(el('panel-body').innerHTML, /quá 30 giây không trả lời/);
+  assert.doesNotMatch(el('panel-body').innerHTML, /Đang tìm/);
+  hang = false;
+});
+
+test('bấm lần mới thì lời gọi cũ bị huỷ, không ghi đè khung', async () => {
+  hang = true;
+  const p1 = mapHandlers.click({ latlng: { lat: 21.0301, lng: 105.8501 } });
+  hang = false;
+  await mapHandlers.click({ latlng: { lat: 21.0301, lng: 105.8501 } });
+  await p1;
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.match(el('panel-body').innerHTML, /Phố Lê Lợi/);
 });

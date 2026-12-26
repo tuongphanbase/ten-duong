@@ -2,7 +2,7 @@ import {
   norm, honoreeFromName, nearbyQuery, streetQuery, searchQuery, sameNameQuery,
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
-} from './lib.js?v=3';
+} from './lib.js?v=4';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -42,30 +42,62 @@ function cacheSet(key, d) {
   try { localStorage.setItem('td:' + key, JSON.stringify({ t: Date.now(), d })); } catch { /* đầy bộ nhớ thì thôi */ }
 }
 
-// Thử lần lượt các máy chủ Overpass; máy chủ nào vừa trả lỗi thì để xuống cuối.
-async function overpass(q) {
+// Mỗi lần bấm mới thì huỷ các lời gọi cũ còn đang chờ, để không gọi máy chủ thừa.
+let ctrl = new AbortController();
+function newRequest() {
+  ctrl.abort();
+  ctrl = new AbortController();
+  return ++requestId;
+}
+
+class Superseded extends Error {}
+
+// fetch có thời hạn chờ; quá hạn thì báo lỗi rõ ràng thay vì quay mãi.
+async function timedFetch(url, opts, ms, label) {
+  const local = new AbortController();
+  const outer = ctrl.signal;
+  if (outer.aborted) throw new Superseded();
+  const onAbort = () => local.abort();
+  outer.addEventListener('abort', onAbort, { once: true });
+  const t = setTimeout(() => local.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: local.signal });
+  } catch (e) {
+    if (outer.aborted) throw new Superseded();
+    if (local.signal.aborted) throw new Error(`${label} quá ${Math.round(ms / 1000)} giây không trả lời`);
+    throw new Error(`${label}: ${e.message}`);
+  } finally {
+    clearTimeout(t);
+    outer.removeEventListener('abort', onAbort);
+  }
+}
+
+// Gọi tối đa hai máy chủ Overpass; máy chủ vừa lỗi thì để xuống cuối lần sau.
+async function overpass(q, ms = 30000) {
   const errs = [];
-  const order = [...OVERPASS].sort((a, b) => (badServer.get(a) || 0) - (badServer.get(b) || 0));
+  const order = [...OVERPASS].sort((a, b) => (badServer.get(a) || 0) - (badServer.get(b) || 0)).slice(0, 2);
   for (const url of order) {
     const host = new URL(url).host;
     try {
-      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }) });
+      const r = await timedFetch(url, { method: 'POST', body: new URLSearchParams({ data: q }) }, ms, host);
       if (!r.ok) throw new Error(`${host} trả lỗi ${r.status}`);
+      const j = await r.json();
       badServer.delete(url);
-      return await r.json();
+      return j;
     } catch (e) {
+      if (e instanceof Superseded) throw e;
       badServer.set(url, Date.now());
-      errs.push(e.message.includes(host) ? e.message : `${host}: ${e.message}`);
+      errs.push(e.message);
     }
   }
-  throw new Error('các máy chủ Overpass đều bận: ' + errs.join('; '));
+  throw new Error('máy chủ OpenStreetMap không trả lời: ' + errs.join('; '));
 }
 const badServer = new Map();
 
 async function wd(params) {
   const u = new URL(WD);
   for (const [k, v] of Object.entries({ format: 'json', origin: '*', ...params })) u.searchParams.set(k, v);
-  const r = await fetch(u);
+  const r = await timedFetch(u, {}, 15000, 'Wikidata');
   if (!r.ok) throw new Error('Wikidata trả lỗi ' + r.status);
   return r.json();
 }
@@ -74,10 +106,10 @@ async function wikiSummary(title) {
   const key = 'wp:' + title;
   const c = cacheGet(key);
   if (c !== undefined) return c;
-  const r = await fetch('https://vi.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_')));
+  const r = await timedFetch('https://vi.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_')), {}, 15000, 'Wikipedia');
   const d = r.ok ? await r.json() : null;
   const out = d ? { extract: d.extract, thumb: d.thumbnail?.source || null } : null;
-  cacheSet(key, out);
+  if (r.ok || r.status === 404) cacheSet(key, out);
   return out;
 }
 
@@ -149,9 +181,6 @@ async function showStreet(way, myId) {
   const whoEl = panel.querySelector('#who');
   const sameEl = panel.querySelector('#same');
 
-  // vẽ cả con đường (mọi đoạn cùng tên quanh vùng đang xem)
-  overpass(streetQuery(name, viewBbox(1.5))).then((j) => { if (myId === requestId) drawStreet(j.elements || [way]); }).catch(() => {});
-
   if (!core) {
     whoEl.innerHTML = '<p class="hint">Tên đường này không mang tên người hay sự kiện (ví dụ đường số, ngõ, quốc lộ).</p>';
     return;
@@ -175,10 +204,16 @@ async function showStreet(way, myId) {
       whoEl.innerHTML = html;
     }
   } catch (e) {
-    if (myId === requestId) whoEl.innerHTML = `<p class="err">Không tải được thông tin từ Wikidata (${esc(e.message)}). Thử lại sau.</p>`;
+    if (e instanceof Superseded) return;
+    console.error(e);
+    if (myId === requestId) whoEl.innerHTML = `<p class="err">Không tải được thông tin nhân vật (${esc(e.message)}). Bấm lại con đường sau ít phút.</p>`;
   }
 
-  showSameName(core, sameEl, myId);
+  if (myId !== requestId) return;
+  const cached = cacheGet('same:' + core);
+  if (cached !== undefined) { showSameName(core, sameEl, myId); return; }
+  sameEl.innerHTML = `<h3>Đường cùng tên ở nơi khác</h3><button id="find-same">Tìm đường "${esc(core)}" trên cả nước</button> <span class="small">có thể mất tới một phút</span>`;
+  sameEl.querySelector('#find-same').addEventListener('click', () => showSameName(core, sameEl, requestId));
 }
 
 async function showSameName(core, el, myId) {
@@ -187,11 +222,13 @@ async function showSameName(core, el, myId) {
   let list = cacheGet(key);
   try {
     if (list === undefined) {
-      list = parseSameName(await overpass(sameNameQuery(core)));
+      list = parseSameName(await overpass(sameNameQuery(core), 130000));
       cacheSet(key, list);
     }
   } catch (e) {
-    if (myId === requestId) el.innerHTML = `<h3>Đường cùng tên ở nơi khác</h3><p class="err">Máy chủ Overpass đang bận hoặc lỗi (${esc(e.message)}). Bấm lại con đường sau ít phút.</p>`;
+    if (e instanceof Superseded) return;
+    console.error(e);
+    if (myId === requestId) el.innerHTML = `<h3>Đường cùng tên ở nơi khác</h3><p class="err">Máy chủ đang bận hoặc lỗi (${esc(e.message)}). Bấm lại con đường sau ít phút.</p>`;
     return;
   }
   if (myId !== requestId) return;
@@ -215,7 +252,7 @@ async function showSameName(core, el, myId) {
 
 // ---------- sự kiện ----------
 map.on('click', async (ev) => {
-  const myId = ++requestId;
+  const myId = newRequest();
   if (map.getZoom() < MIN_ZOOM) {
     panel.innerHTML = '<p class="hint">Phóng to thêm để chọn một con đường.</p>';
     return;
@@ -231,9 +268,11 @@ map.on('click', async (ev) => {
       return;
     }
     drawStreet([way]);
-    showStreet(way, myId);
+    await showStreet(way, myId);
   } catch (e) {
-    if (myId === requestId) panel.innerHTML = `<p class="err">Không tải được dữ liệu OpenStreetMap (${esc(e.message)}). Thử lại sau ít phút.</p>`;
+    if (e instanceof Superseded) return;
+    console.error(e);
+    if (myId === requestId) panel.innerHTML = `<p class="err">Không tải được dữ liệu (${esc(e.message)}). Thử lại sau ít phút.</p>`;
   }
 });
 
@@ -246,7 +285,7 @@ document.getElementById('search').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const text = norm(document.getElementById('q').value);
   if (!text) return;
-  const myId = ++requestId;
+  const myId = newRequest();
   panel.innerHTML = '<p><span class="spin"></span>Đang tìm…</p>';
   try {
     const bbox = viewBbox(map.getZoom() < 13 ? 0 : 0.5);
@@ -263,16 +302,27 @@ document.getElementById('search').addEventListener('submit', async (ev) => {
     panel.querySelectorAll('button[data-i]').forEach((b) => b.addEventListener('click', async () => {
       const el = items[Number(b.dataset.i)];
       map.setView([el.center.lat, el.center.lon], 16);
-      const id2 = ++requestId;
+      const id2 = newRequest();
       try {
         const jj = await overpass(wayByIdQuery(el.id));
         const way = (jj.elements || []).find((w) => w.type === 'way');
-        if (way && id2 === requestId) { drawStreet([way]); showStreet(way, id2); }
+        if (way && id2 === requestId) { drawStreet([way]); await showStreet(way, id2); }
       } catch (e) {
+        if (e instanceof Superseded) return;
         if (id2 === requestId) panel.innerHTML = `<p class="err">Không tải được con đường (${esc(e.message)}).</p>`;
       }
     }));
   } catch (e) {
+    if (e instanceof Superseded) return;
     if (myId === requestId) panel.innerHTML = `<p class="err">Tìm không được (${esc(e.message)}).</p>`;
   }
+});
+
+// Lỗi không ai bắt: hiện ra khung bên phải để không quay mãi.
+window.addEventListener('unhandledrejection', (ev) => {
+  if (ev.reason instanceof Superseded) return;
+  panel.innerHTML = `<p class="err">Trang gặp lỗi: ${esc(ev.reason?.message || ev.reason)}. Tải lại trang rồi thử lại.</p>`;
+});
+window.addEventListener('error', (ev) => {
+  panel.innerHTML = `<p class="err">Trang gặp lỗi: ${esc(ev.message)}. Tải lại trang rồi thử lại.</p>`;
 });
