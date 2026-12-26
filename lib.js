@@ -158,7 +158,12 @@ const PLACE_TYPES = new Set([
   'Q12280', 'Q2319498', 'Q3957', 'Q532', 'Q5119', 'Q1637706', 'Q6256', 'Q7275',
   'Q1093829', 'Q2983893', 'Q62049',
 ]);
-const BAD_TYPES = new Set(['Q4167410', 'Q13406463', 'Q101352', 'Q202444', 'Q11266439', 'Q4167836']);
+const BAD_TYPES = new Set([
+  'Q4167410', 'Q13406463', 'Q101352', 'Q202444', 'Q11266439', 'Q4167836',
+  // tác phẩm, tổ chức, loài: không phải thứ tên đường mang
+  'Q11424', 'Q24862', 'Q7725634', 'Q571', 'Q47461344', 'Q7366', 'Q482994', 'Q134556', 'Q5398426', 'Q21191270',
+  'Q13442814', 'Q4830453', 'Q43229', 'Q215380', 'Q41298', 'Q1002697', 'Q11032', 'Q16521', 'Q7187', 'Q8054', 'Q105543609',
+]);
 
 function claimIds(entity, prop) {
   return (entity.claims?.[prop] || [])
@@ -269,8 +274,10 @@ function ids(entity, prop) {
   return (entity?.claims?.[prop] || []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
 }
 
+const GROUPS = ['Q16334295', 'Q16979650', 'Q14073567'];
 export function categorize(entity) {
-  if (!ids(entity, 'P31').includes('Q5')) return 'sukien';
+  const types = ids(entity, 'P31');
+  if (!types.includes('Q5') && !types.some((t) => GROUPS.includes(t))) return 'sukien';
   const occ = new Set(ids(entity, 'P106'));
   const desc = fold(entityDescription(entity));
   for (const [cat, re] of DESC) if (re.test(desc)) return cat;

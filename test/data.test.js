@@ -81,3 +81,10 @@ test('buildQuiz: mỗi người một câu, bỏ sự kiện và người không
   assert.deepEqual(q[0].c, ['Hà Nội', 'TP.HCM']);
   assert.equal(q[0].img, 'a.jpg');
 });
+
+test('loại phim, sách khỏi ứng viên; nhóm người (Hai Bà Trưng) là nhân vật', async () => {
+  const { rankCandidates } = await import('../lib.js');
+  const film = { id: 'Q9', labels: { vi: { value: 'Điện Biên Phủ' } }, descriptions: { en: { value: '1992 French film' } }, claims: { P31: [claim('Q11424')] } };
+  assert.deepEqual(rankCandidates([film], 'Điện Biên Phủ', ['Q9']), []);
+  assert.equal(categorize({ claims: { P31: [claim('Q16334295')] }, descriptions: { vi: { value: 'lãnh tụ khởi nghĩa' } } }), 'nguoi');
+});
