@@ -374,3 +374,21 @@ export function personRecord(entity, source) {
 export function commonsThumb(file, width = 160) {
   return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, '_'))}?width=${width}`;
 }
+
+// Câu đố: người có tên đường, có ảnh hoặc mô tả. Mỗi người một câu, ghi một tên đường mẫu.
+export function buildQuiz(cities, people) {
+  const out = new Map();
+  for (const c of Object.values(cities)) {
+    for (const st of c.streets) {
+      const p = st.q && people[st.q];
+      if (!p || p.cat === 'sukien' || (!p.img && !p.d)) continue;
+      const e = out.get(st.q);
+      if (e) { if (!e.c.includes(c.name)) e.c.push(c.name); continue; }
+      const r = { a: st.c, n: st.n, c: [c.name], d: p.d, y: p.y };
+      if (p.img) r.img = p.img;
+      if (p.wp) r.wp = p.wp;
+      out.set(st.q, r);
+    }
+  }
+  return [...out.values()];
+}

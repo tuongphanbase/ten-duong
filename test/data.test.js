@@ -68,3 +68,16 @@ test('nearestStreet và cityAt', () => {
   assert.equal(cityAt(10.78, 106.7), 'hcm');
   assert.equal(cityAt(16.46, 107.59), null);
 });
+
+test('buildQuiz: mỗi người một câu, bỏ sự kiện và người không có ảnh lẫn mô tả', async () => {
+  const { buildQuiz } = await import('../lib.js');
+  const people = { Q1: { cat: 'vua', d: 'hoàng đế', y: '1385 – 1433', img: 'a.jpg' }, Q2: { cat: 'sukien', d: 'x' }, Q3: { cat: 'nguoi' } };
+  const cities = {
+    hn: { name: 'Hà Nội', streets: [{ n: 'Phố Lê Lợi', c: 'Lê Lợi', q: 'Q1' }, { n: 'Đường 30 Tháng 4', c: '30 Tháng 4', q: 'Q2' }, { n: 'Phố X', c: 'X', q: 'Q3' }] },
+    hcm: { name: 'TP.HCM', streets: [{ n: 'Đường Lê Lợi', c: 'Lê Lợi', q: 'Q1' }] },
+  };
+  const q = buildQuiz(cities, people);
+  assert.equal(q.length, 1);
+  assert.deepEqual(q[0].c, ['Hà Nội', 'TP.HCM']);
+  assert.equal(q[0].img, 'a.jpg');
+});

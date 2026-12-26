@@ -23,6 +23,7 @@ jobs:
           node-version: 22
       - run: npm test
       - run: node tools/build-data.mjs
+      - run: node tools/make-quiz.mjs
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"
