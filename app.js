@@ -3,8 +3,8 @@ import {
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
   commonsThumb, CATEGORIES, romanCentury,
-} from './lib.js?v=8';
-import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=8';
+} from './lib.js?v=9';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=9';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -378,7 +378,7 @@ function overviewHtml() {
     if (!st) continue;
     const pct = st.people ? Math.round((st.women / st.people) * 100) : 0;
     parts.push(`<h3>${esc(c.name)}</h3>
-      <p class="small">${st.total} tên đường mang tên người hay sự kiện (đã bỏ ngõ, hẻm, đường số), tìm được ${st.withP} nhân vật, sự kiện.
+      <p class="small">${st.total} tên đường (đã bỏ ngõ, hẻm, đường số), trong đó ${st.withP} tìm được người hay sự kiện mang tên.
       Đường mang tên phụ nữ: <b>${st.women}</b> trên ${st.people} đường mang tên người (${pct}%).</p>
       <ul class="list">${CATEGORIES.map((k) => `<li><span class="sw" style="background:${k.color}"></span>${esc(k.name)}: ${st.by[k.id]}</li>`).join('')}</ul>`);
   }
@@ -411,7 +411,7 @@ function renderTimeline(el) {
   const count = new Map();
   const seen = new Set();
   for (const x of colorLines) {
-    if (x.p.cen == null || seen.has(x.p)) continue;
+    if (x.p.cen == null || x.p.cen > 21 || seen.has(x.p)) continue;
     seen.add(x.p);
     count.set(x.p.cen, (count.get(x.p.cen) || 0) + 1);
   }
