@@ -64,3 +64,11 @@ test('dòng thời gian có cột thế kỷ XIV', async () => {
   await el('back').listeners.click();
   assert.match(el('timeline').innerHTML, /Thế kỷ XIV: 1 nhân vật/);
 });
+
+test('khớp tự động có nút góp sửa trên OpenStreetMap', async () => {
+  await handlers.click({ latlng: { lat: 21.0301, lng: 105.8501 } });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(el('extra').innerHTML, /openstreetmap\.org\/edit\?way=5/);
+  assert.match(el('extra').innerHTML, /name:etymology:wikidata=Q36014/);
+  assert.match(el('extra').innerHTML, /Thế kỷ XIV/);
+});

@@ -45,3 +45,7 @@ ul.list li button { background: none; border: none; padding: 0; color: #8a3a22; 
 .tlb span { display: block; width: 70%; background: #c98a5a; border-radius: 2px 2px 0 0; margin-bottom: .15rem; }
 .tlb.on { background: #7a2e1d; color: #fff; }
 .tlb.on span { background: #f2a65a; }
+.fix { margin-top: .8rem; font-size: .9rem; }
+.fix summary { cursor: pointer; color: #8a3a22; }
+code { font-size: .8rem; background: #f3ebe2; padding: 0 .2rem; }
+a.btn { text-decoration: none; display: inline-block; }

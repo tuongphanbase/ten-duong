@@ -4,6 +4,14 @@ Trang bản đồ tĩnh: bấm vào một con đường ở Hà Nội, TP.HCM (h
 
 Trang: https://tuongphanbase.github.io/ten-duong/
 
+## Có gì trên trang
+
+- **Bấm một con đường:** tên đường mang tên ai, tóm tắt Wikipedia, các tỉnh có đường cùng tên.
+- **Tô màu theo loại nhân vật:** vua chúa, tướng lĩnh, nhà văn nghệ sĩ, nhà khoa học, chính khách, nhân vật khác, sự kiện; bật tắt từng loại, lọc đường mang tên phụ nữ, số liệu mỗi thành phố. Loại được đoán tự động từ mô tả và nghề nghiệp trên Wikidata.
+- **Dòng thời gian:** bấm một thế kỷ để chỉ sáng các đường của thời kỳ đó.
+- **Đố vui** (`quiz.html`): đoán tên đường từ ảnh và mô tả, viết kiểu ES5 để chạy trên trình duyệt Kindle.
+- **Góp sửa:** chỗ khớp tự động có nút mở trình sửa OpenStreetMap để thêm thẻ `name:etymology:wikidata`.
+
 ## Dữ liệu lấy từ đâu
 
 Hà Nội và TP.HCM dùng dữ liệu dựng sẵn trong thư mục `data/`: workflow `Build street data` chạy mỗi tuần (2:23 sáng thứ Hai giờ Việt Nam), gọi Overpass 3 lần (mỗi thành phố một lần, cả nước một lần để gom tên đường theo tỉnh, nghỉ 60 giây giữa các lần) và gọi Wikipedia, Wikidata theo lô 50 tên, có ghi User-Agent của dự án. Nếu số đường quá ít thì không ghi đè dữ liệu cũ. Ngoài hai thành phố này, trang lấy trực tiếp lúc bấm như cũ.

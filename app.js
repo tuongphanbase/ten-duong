@@ -3,8 +3,8 @@ import {
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
   commonsThumb, CATEGORIES, romanCentury,
-} from './lib.js?v=7';
-import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=7';
+} from './lib.js?v=8';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=8';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -285,7 +285,7 @@ async function showStatic(street, myId) {
     sameEl.querySelector('#find-same').addEventListener('click', () => showSameName(street.c, sameEl, requestId));
   }
   if (!p) {
-    whoEl.innerHTML = `<p class="hint">Chưa tìm thấy "${esc(street.c)}" là người hay sự kiện nào trên Wikidata. Có thể tên đường đặt theo địa danh.</p>`;
+    whoEl.innerHTML = `<p class="hint">Chưa tìm thấy "${esc(street.c)}" là người hay sự kiện nào trên Wikidata. Có thể tên đường đặt theo địa danh.</p>${osmEditHtml(street, null)}`;
     return;
   }
   const badge = p.s === 'osm'
@@ -304,8 +304,22 @@ async function showStatic(street, myId) {
   afterPerson(street, p, whoEl.querySelector('#extra'));
 }
 
-// Chỗ để các phần sau gắn thêm (loại nhân vật, góp sửa).
-function afterPerson() {}
+// ---------- loại nhân vật và góp sửa trên OpenStreetMap ----------
+function osmEditHtml(street, q) {
+  const edit = `https://www.openstreetmap.org/edit?way=${Number(street.w)}`;
+  const tag = q ? `<code>name:etymology:wikidata=${esc(q)}</code>` : '<code>name:etymology:wikidata=Q…</code> (mã của người đúng trên Wikidata)';
+  return `<details class="fix"><summary>Góp sửa trên OpenStreetMap</summary>
+    <p class="small">Nếu đúng người, bạn có thể thêm thẻ ${tag} cho con đường này trên OpenStreetMap. Nếu sai người, tìm đúng người trên <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> rồi ghi mã của họ. Cần tài khoản OpenStreetMap. Lần dựng dữ liệu sau sẽ dùng thẻ này và ghi nhãn "Gắn sẵn trong OpenStreetMap".</p>
+    <p><a class="btn" href="${edit}" target="_blank" rel="noopener">Mở trình sửa OpenStreetMap</a></p></details>`;
+}
+
+function afterPerson(street, p, el) {
+  if (!el) return;
+  const cat = CAT[p.cat];
+  let html = cat ? `<p class="small"><span class="sw" style="background:${cat.color}"></span>${esc(cat.name)}${p.cen != null ? ' · ' + esc(romanCentury(p.cen)) : ''}${p.f ? ' · phụ nữ' : ''}</p>` : '';
+  if (p.s !== 'osm') html += osmEditHtml(street, street.q);
+  el.innerHTML = html;
+}
 
 let baseReady = loadBase();
 
