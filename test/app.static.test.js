@@ -58,3 +58,9 @@ test('tổng quan có thống kê và chú thích màu', async () => {
   assert.match(html, /Vua chúa/);
   assert.match(html, /phụ nữ: <b>0<\/b> trên 1/);
 });
+
+test('dòng thời gian có cột thế kỷ XIV', async () => {
+  await new Promise((r) => setTimeout(r, 20));
+  await el('back').listeners.click();
+  assert.match(el('timeline').innerHTML, /Thế kỷ XIV: 1 nhân vật/);
+});

@@ -2,9 +2,9 @@ import {
   norm, honoreeFromName, nearbyQuery, streetQuery, searchQuery, sameNameQuery,
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
-  commonsThumb, CATEGORIES,
-} from './lib.js?v=6';
-import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=6';
+  commonsThumb, CATEGORIES, romanCentury,
+} from './lib.js?v=7';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=7';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -391,8 +391,32 @@ function showOverview() {
   renderTimeline(panel.querySelector('#timeline'));
 }
 
-// Chỗ để dòng thời gian gắn vào.
-function renderTimeline() {}
+// ---------- dòng thời gian theo thế kỷ ----------
+function renderTimeline(el) {
+  if (!el) return;
+  const count = new Map();
+  const seen = new Set();
+  for (const x of colorLines) {
+    if (x.p.cen == null || seen.has(x.p)) continue;
+    seen.add(x.p);
+    count.set(x.p.cen, (count.get(x.p.cen) || 0) + 1);
+  }
+  if (!count.size) { el.innerHTML = ''; return; }
+  const cens = [...count.keys()].sort((a, b) => a - b);
+  const max = Math.max(...count.values());
+  el.innerHTML = `<h3>Dòng thời gian</h3>
+    <p class="small">Mỗi cột là một thế kỷ (theo năm sinh nhân vật, hoặc năm xảy ra sự kiện). Bấm một cột để chỉ sáng các đường của thời kỳ đó.</p>
+    <div class="tl">${cens.map((c) => `<button class="tlb${filter.cen === c ? ' on' : ''}" data-c="${c}" title="${esc(romanCentury(c))}: ${count.get(c)} nhân vật"><span style="height:${Math.max(4, Math.round((count.get(c) / max) * 60))}px"></span>${c < 0 ? -c + ' TCN' : c}</button>`).join('')}</div>
+    <p class="small" id="tl-now">${filter.cen == null ? 'Đang hiện mọi thời kỳ.' : esc(romanCentury(filter.cen)) + `: ${count.get(filter.cen) || 0} nhân vật. <button id="tl-all">Hiện tất cả</button>`}</p>`;
+  el.querySelectorAll('button.tlb').forEach((b) => b.addEventListener('click', () => {
+    const c = Number(b.dataset.c);
+    filter.cen = filter.cen === c ? null : c;
+    applyFilter();
+    renderTimeline(el);
+  }));
+  const all = el.querySelector('#tl-all');
+  if (all) all.addEventListener('click', () => { filter.cen = null; applyFilter(); renderTimeline(el); });
+}
 
 baseReady.then((meta) => {
   if (!meta) return;

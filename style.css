@@ -40,3 +40,8 @@ ul.list li button { background: none; border: none; padding: 0; color: #8a3a22; 
 .sw { display: inline-block; width: .9em; height: .9em; border-radius: 2px; margin-right: .35rem; vertical-align: -1px; }
 .legend label { display: block; font-size: .88rem; padding: .12rem 0; cursor: pointer; }
 .legend input { margin-right: .3rem; }
+.tl { display: flex; align-items: flex-end; gap: 2px; overflow-x: auto; padding: .3rem 0; }
+.tlb { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 2.1rem; padding: .15rem .1rem; font-size: .7rem; border-color: #e3d9cf; }
+.tlb span { display: block; width: 70%; background: #c98a5a; border-radius: 2px 2px 0 0; margin-bottom: .15rem; }
+.tlb.on { background: #7a2e1d; color: #fff; }
+.tlb.on span { background: #f2a65a; }

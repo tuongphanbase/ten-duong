@@ -1,5 +1,5 @@
 // Dữ liệu dựng sẵn (thư mục data/, cập nhật mỗi tuần bằng GitHub Actions).
-import { fold } from './lib.js?v=6';
+import { fold } from './lib.js?v=7';
 
 export const CITY_BOX = {
   hn: [20.53, 105.28, 21.39, 106.03],
