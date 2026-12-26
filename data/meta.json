@@ -1,0 +1,17 @@
+{
+ "built": "2026-12-26T01:54:43.027Z",
+ "cities": {
+  "hn": {
+   "name": "Hà Nội",
+   "streets": 2922,
+   "matched": 827
+  },
+  "hcm": {
+   "name": "TP.HCM",
+   "streets": 5352,
+   "matched": 1223
+  }
+ },
+ "people": 1373,
+ "sameUpdated": true
+}
