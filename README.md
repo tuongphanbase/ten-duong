@@ -6,7 +6,9 @@ Trang: https://tuongphanbase.github.io/ten-duong/
 
 ## Dữ liệu lấy từ đâu
 
-Mọi dữ liệu được trình duyệt lấy trực tiếp lúc bấm, không có bản sao trong repo, nên luôn theo bản mới nhất của nguồn. Kết quả được nhớ trong trình duyệt 7 ngày để đỡ gọi lại. Mỗi lời gọi có thời hạn chờ (OpenStreetMap 30 giây, tìm cả nước 130 giây, Wikidata và Wikipedia 15 giây), mỗi lần gọi tối đa hai máy chủ Overpass, và bấm chỗ khác thì lời gọi cũ bị huỷ.
+Hà Nội và TP.HCM dùng dữ liệu dựng sẵn trong thư mục `data/`: workflow `Build street data` chạy mỗi tuần (2:23 sáng thứ Hai giờ Việt Nam), gọi Overpass 3 lần (mỗi thành phố một lần, cả nước một lần để gom tên đường theo tỉnh, nghỉ 60 giây giữa các lần) và gọi Wikipedia, Wikidata theo lô 50 tên, có ghi User-Agent của dự án. Nếu số đường quá ít thì không ghi đè dữ liệu cũ. Ngoài hai thành phố này, trang lấy trực tiếp lúc bấm như cũ.
+
+Khi bấm vào đường trong dữ liệu dựng sẵn, trang chỉ gọi thêm Wikipedia để lấy đoạn tóm tắt. Kết quả được nhớ trong trình duyệt 7 ngày để đỡ gọi lại. Mỗi lời gọi có thời hạn chờ (OpenStreetMap 30 giây, tìm cả nước 130 giây, Wikidata và Wikipedia 15 giây), mỗi lần gọi tối đa hai máy chủ Overpass, và bấm chỗ khác thì lời gọi cũ bị huỷ.
 
 | Phần | Nguồn | Giấy phép |
 |---|---|---|
@@ -17,7 +19,7 @@ Mọi dữ liệu được trình duyệt lấy trực tiếp lúc bấm, không
 ## Phần nào là tự động, phần nào đã kiểm
 
 - **Gắn sẵn trong OpenStreetMap:** nếu con đường có thẻ `name:etymology:wikidata`, trang dùng đúng mục Wikidata đó. Thẻ này do người đóng góp OSM gắn tay.
-- **Khớp tự động theo tên, chưa kiểm:** nếu không có thẻ, trang bỏ chữ "Phố", "Đường", "Đại lộ" rồi tìm phần còn lại trên Wikidata, ưu tiên người, rồi sự kiện, loại địa danh và chính con đường. Cách này có thể chọn nhầm người trùng tên, nên trang ghi rõ nhãn "chưa kiểm" và liệt kê vài ứng viên khác.
+- **Khớp tự động theo tên, chưa kiểm:** nếu không có thẻ, bản dựng sẵn tìm bài Wikipedia tiếng Việt trùng tên (không tính trang định hướng), rồi mới tìm trên Wikidata. Trang lấy trực tiếp thì bỏ chữ "Phố", "Đường", "Đại lộ" rồi tìm phần còn lại trên Wikidata, ưu tiên người, rồi sự kiện, loại địa danh và chính con đường. Cách này có thể chọn nhầm người trùng tên, nên trang ghi rõ nhãn "chưa kiểm" và liệt kê vài ứng viên khác.
 - **Đường cùng tên:** chỉ tìm khi bấm nút, vì truy vấn cả nước nặng. Đếm các đoạn đường trong OSM có cùng tên (bỏ qua tiền tố), chia theo tỉnh, thành cấp 1 của OSM. Số đoạn không phải số con đường, vì một con đường thường gồm nhiều đoạn.
 
 Không có dữ liệu nào được biên tập tay trong repo này.

@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { groupStreets, parseNameCounts, categorize, personRecord, centuryOf, romanCentury } from '../lib.js';
+import { nearestStreet, cityAt } from '../data.js';
+
+const claim = (id) => ({ mainsnak: { datavalue: { value: { id } } } });
+const time = (t) => [{ mainsnak: { datavalue: { value: { time: t } } } }];
+
+test('groupStreets gom theo tên, bỏ ngõ, giữ thẻ OSM', () => {
+  const g = [{ lat: 21.0, lon: 105.8 }, { lat: 21.00001, lon: 105.80001 }, { lat: 21.001, lon: 105.801 }];
+  const s = groupStreets([
+    { type: 'way', id: 1, tags: { name: 'Phố Lê Lợi' }, geometry: g },
+    { type: 'way', id: 2, tags: { name: 'Phố Lê Lợi', 'name:etymology:wikidata': 'Q36014' }, geometry: g },
+    { type: 'way', id: 3, tags: { name: 'Ngõ 5' }, geometry: g },
+  ]);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].c, 'Lê Lợi');
+  assert.equal(s[0].q, 'Q36014');
+  assert.equal(s[0].g.length, 2);
+  assert.ok(s[0].g[0].length <= 6);
+});
+
+test('parseNameCounts cộng số đoạn theo tỉnh và theo lõi tên', () => {
+  const m = parseNameCounts({ elements: [
+    { type: 'prov', tags: { name: 'Hà Nội' } },
+    { type: 'n', tags: { name: 'Phố Lê Lợi', c: '3' } },
+    { type: 'n', tags: { name: 'Đường Lê Lợi', c: '2' } },
+    { type: 'n', tags: { name: 'Ngõ 4', c: '9' } },
+    { type: 'prov', tags: { name: 'Huế' } },
+    { type: 'n', tags: { name: 'Lê Lợi', c: '7' } },
+  ] });
+  assert.deepEqual([...m.get('lê lợi')], [['Hà Nội', 5], ['Huế', 7]]);
+  assert.equal(m.size, 1);
+});
+
+test('categorize và personRecord', () => {
+  const vua = { id: 'Q1', labels: { vi: { value: 'Lê Lợi' } }, descriptions: { vi: { value: 'hoàng đế sáng lập nhà Hậu Lê' } },
+    claims: { P31: [claim('Q5')], P569: time('+1385-09-10T00:00:00Z'), P570: time('+1433-10-05T00:00:00Z'), P18: [{ mainsnak: { datavalue: { value: 'Le Loi.jpg' } } }] },
+    sitelinks: { viwiki: { title: 'Lê Lợi' } } };
+  const r = personRecord(vua, 'auto');
+  assert.deepEqual([r.cat, r.cen, r.img, r.wp, r.s], ['vua', 14, 'Le Loi.jpg', 'Lê Lợi', 'auto']);
+  assert.equal(r.f, undefined);
+  const nu = { claims: { P31: [claim('Q5')], P21: [claim('Q6581072')], P106: [claim('Q36180')] }, descriptions: {} };
+  assert.equal(categorize(nu), 'van');
+  assert.equal(personRecord({ ...nu, labels: {} }, 'osm').f, 1);
+  assert.equal(categorize({ claims: { P31: [claim('Q178561')] } }), 'sukien');
+  assert.equal(categorize({ claims: { P31: [claim('Q5')] }, descriptions: { vi: { value: 'đại tướng Quân đội nhân dân Việt Nam' } } }), 'tuong');
+});
+
+test('thế kỷ', () => {
+  assert.equal(centuryOf(1890, 1969), 19);
+  assert.equal(centuryOf(null, 1969), 20);
+  assert.equal(centuryOf(-40, 43), -1);
+  assert.equal(centuryOf(null, null, 1954), 20);
+  assert.equal(centuryOf(null, null, null), null);
+  assert.equal(romanCentury(14), 'Thế kỷ XIV');
+});
+
+test('nearestStreet và cityAt', () => {
+  const st = [
+    { n: 'A', g: [[21, 105.8, 21, 105.81]], box: [21, 105.8, 21, 105.81] },
+    { n: 'B', g: [[21.001, 105.8, 21.001, 105.81]], box: [21.001, 105.8, 21.001, 105.81] },
+  ];
+  assert.equal(nearestStreet(st, 21.0008, 105.805, 40).n, 'B');
+  assert.equal(nearestStreet(st, 21.0002, 105.805, 40).n, 'A');
+  assert.equal(nearestStreet(st, 21.01, 105.805, 40), null);
+  assert.equal(cityAt(21.03, 105.85), 'hn');
+  assert.equal(cityAt(10.78, 106.7), 'hcm');
+  assert.equal(cityAt(16.46, 107.59), null);
+});

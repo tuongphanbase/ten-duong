@@ -44,7 +44,7 @@ export function sameNameRegex(core) {
   return '^(Phố|Đường|Đại lộ|Đường phố)? ?' + escapeOverpassRegex(core) + '$';
 }
 
-const HW = '[highway~"^(primary|secondary|tertiary|residential|trunk|unclassified|living_street|pedestrian|service|primary_link|secondary_link|tertiary_link|trunk_link|road)$"]';
+export const HW = '[highway~"^(primary|secondary|tertiary|residential|trunk|unclassified|living_street|pedestrian|service|primary_link|secondary_link|tertiary_link|trunk_link|road)$"]';
 
 export function nearbyQuery(lat, lon, radius = 30) {
   return `[out:json][timeout:25];way(around:${radius},${lat.toFixed(6)},${lon.toFixed(6)})${HW}[name];out tags geom;`;
@@ -229,4 +229,148 @@ export function rankCandidates(entities, core, searchOrder = []) {
 
 export function wikiUrl(title, lang = 'vi') {
   return `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+}
+
+// ---------- dùng cho dữ liệu dựng sẵn ----------
+
+export function yearOf(entity, prop) {
+  const t = entity?.claims?.[prop]?.[0]?.mainsnak?.datavalue?.value?.time;
+  const m = t && /^([+-])0*(\d+)-/.exec(t);
+  if (!m) return null;
+  return (m[1] === '-' ? -1 : 1) * Number(m[2]);
+}
+
+export const CATEGORIES = [
+  { id: 'vua', name: 'Vua chúa, hoàng tộc', color: '#b8860b' },
+  { id: 'tuong', name: 'Tướng lĩnh, anh hùng', color: '#c0392b' },
+  { id: 'van', name: 'Nhà văn, nhà thơ, nghệ sĩ', color: '#8e44ad' },
+  { id: 'khoahoc', name: 'Nhà khoa học, thầy thuốc, nhà giáo', color: '#16a085' },
+  { id: 'chinhtri', name: 'Nhà cách mạng, chính khách', color: '#2c6fbb' },
+  { id: 'nguoi', name: 'Nhân vật khác', color: '#7f8c8d' },
+  { id: 'sukien', name: 'Sự kiện, khái niệm', color: '#e67e22' },
+];
+
+const OCC = {
+  vua: ['Q116', 'Q39018', 'Q2304859', 'Q12097'],
+  tuong: ['Q189290', 'Q83460', 'Q47064', 'Q4991371', 'Q1402561', 'Q10669499'],
+  van: ['Q36180', 'Q49757', 'Q482980', 'Q6625963', 'Q1028181', 'Q639669', 'Q36834', 'Q177220', 'Q33999'],
+  khoahoc: ['Q901', 'Q170790', 'Q169470', 'Q39631', 'Q1622272', 'Q593644', 'Q37226', 'Q1650915', 'Q11063', 'Q2374149'],
+  chinhtri: ['Q3242115', 'Q82955', 'Q193391', 'Q1734662', 'Q1930187'],
+};
+const DESC = [
+  ['vua', /(^|\s)(vua|hoàng đế|hoàng hậu|thái hậu|chúa|công chúa|hoàng tử|thái tử|quốc vương|thái thượng hoàng|monarch|emperor|king|queen)(\s|,|$)/u],
+  ['tuong', /(tướng|thống chế|anh hùng|liệt sĩ|nữ tướng|chỉ huy|quân sự|general|military)/u],
+  ['van', /(nhà văn|nhà thơ|thi sĩ|văn sĩ|nhạc sĩ|họa sĩ|hoạ sĩ|nghệ sĩ|soạn giả|writer|poet|composer|painter)/u],
+  ['khoahoc', /(nhà khoa học|nhà toán học|nhà vật lý|nhà hóa học|bác sĩ|thầy thuốc|danh y|nhà giáo|nhà sử học|học giả|nhà bác học|scientist|physician|mathematician)/u],
+  ['chinhtri', /(cách mạng|chính trị|chính khách|bộ trưởng|thủ tướng|chủ tịch|tổng bí thư|politician|revolutionary)/u],
+];
+
+function ids(entity, prop) {
+  return (entity?.claims?.[prop] || []).map((c) => c.mainsnak?.datavalue?.value?.id).filter(Boolean);
+}
+
+export function categorize(entity) {
+  if (!ids(entity, 'P31').includes('Q5')) return 'sukien';
+  const occ = new Set(ids(entity, 'P106'));
+  const desc = fold(entityDescription(entity));
+  for (const [cat, re] of DESC) if (re.test(desc)) return cat;
+  for (const cat of ['vua', 'tuong', 'van', 'khoahoc', 'chinhtri']) if (OCC[cat].some((q) => occ.has(q))) return cat;
+  return 'nguoi';
+}
+
+export function isFemale(entity) {
+  return ids(entity, 'P21').some((q) => q === 'Q6581072' || q === 'Q1052281');
+}
+
+// Thế kỷ: số âm là trước công nguyên. Người: theo năm sinh, không có thì năm mất trừ 50.
+export function centuryOf(birth, death, when) {
+  let y = birth ?? (death != null ? death - 50 : when);
+  if (y == null) return null;
+  if (y === 0) y = 1;
+  return y > 0 ? Math.floor((y - 1) / 100) + 1 : -(Math.floor((-y - 1) / 100) + 1);
+}
+
+export function romanCentury(c) {
+  if (c == null) return '?';
+  const r = (n) => [['M', 1000], ['CM', 900], ['D', 500], ['CD', 400], ['C', 100], ['XC', 90], ['L', 50], ['XL', 40], ['X', 10], ['IX', 9], ['V', 5], ['IV', 4], ['I', 1]]
+    .reduce((s, [k, v]) => { while (n >= v) { s += k; n -= v; } return s; }, '');
+  return c > 0 ? 'Thế kỷ ' + r(c) : 'Thế kỷ ' + r(-c) + ' TCN';
+}
+
+// Rút gọn đường gấp khúc (Douglas–Peucker), toạ độ [[lat,lon],...]
+export function simplify(pts, tol = 0.00004) {
+  if (pts.length <= 2) return pts;
+  const keep = new Uint8Array(pts.length);
+  keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let md = 0, mi = -1;
+    const [ay, ax] = pts[a], [by, bx] = pts[b];
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    for (let i = a + 1; i < b; i++) {
+      const [py, px] = pts[i];
+      let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      if (d > md) { md = d; mi = i; }
+    }
+    if (md > tol && mi > 0) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+
+// Gom kết quả Overpass (way có tags, geometry) thành danh sách đường theo tên.
+export function groupStreets(elements) {
+  const by = new Map();
+  for (const el of elements || []) {
+    if (el.type !== 'way' || !el.tags?.name || !el.geometry) continue;
+    const name = norm(el.tags.name);
+    const core = honoreeFromName(name);
+    if (!core) continue;
+    let s = by.get(name);
+    if (!s) { s = { n: name, c: core, w: el.id, g: [] }; by.set(name, s); }
+    const q = etymologyIds(el.tags)[0];
+    if (q && !s.q) s.q = q;
+    const pts = simplify(el.geometry.map((p) => [p.lat, p.lon]));
+    s.g.push(pts.flatMap(([a, b]) => [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5]));
+  }
+  return [...by.values()];
+}
+
+// Kết quả truy vấn gom tên theo tỉnh: phần tử "prov" rồi các phần tử "n" (name, c).
+export function parseNameCounts(json) {
+  const out = new Map();
+  let prov = null;
+  for (const el of json.elements || []) {
+    if (el.type === 'prov') prov = el.tags?.name || '?';
+    else if (el.type === 'n' && prov) {
+      const core = honoreeFromName(el.tags?.name);
+      if (!core) continue;
+      const key = fold(core);
+      const m = out.get(key) || new Map();
+      m.set(prov, (m.get(prov) || 0) + Number(el.tags?.c || 0));
+      out.set(key, m);
+    }
+  }
+  return out;
+}
+
+export function personRecord(entity, source) {
+  const birth = yearOf(entity, 'P569');
+  const death = yearOf(entity, 'P570');
+  const when = yearOf(entity, 'P585') ?? yearOf(entity, 'P580');
+  const img = entity.claims?.P18?.[0]?.mainsnak?.datavalue?.value || null;
+  const r = {
+    l: entityLabel(entity), d: entityDescription(entity), y: lifeYears(entity),
+    cat: categorize(entity), cen: centuryOf(birth, death, when), s: source,
+  };
+  if (isFemale(entity)) r.f = 1;
+  if (img) r.img = img;
+  if (entity.sitelinks?.viwiki?.title) r.wp = entity.sitelinks.viwiki.title;
+  return r;
+}
+
+export function commonsThumb(file, width = 160) {
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, '_'))}?width=${width}`;
 }

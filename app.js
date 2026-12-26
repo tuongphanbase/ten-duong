@@ -2,7 +2,9 @@ import {
   norm, honoreeFromName, nearbyQuery, streetQuery, searchQuery, sameNameQuery,
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
-} from './lib.js?v=4';
+  commonsThumb,
+} from './lib.js?v=5';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=5';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -160,7 +162,8 @@ function drawStreet(ways) {
 async function personHtml(p) {
   let sum = null;
   if (p.viwiki) { try { sum = await wikiSummary(p.viwiki); } catch { sum = null; } }
-  const img = sum?.thumb ? `<img src="${esc(sum.thumb)}" alt="">` : '';
+  const thumb = sum?.thumb || (p.img ? commonsThumb(p.img) : null);
+  const img = thumb ? `<img src="${esc(thumb)}" alt="">` : '';
   const links = [
     p.viwiki ? `<a href="${esc(wikiUrl(p.viwiki))}" target="_blank" rel="noopener">Đọc trên Wikipedia</a>` : '',
     `<a href="https://www.wikidata.org/wiki/${esc(p.id)}" target="_blank" rel="noopener">Wikidata</a>`,
@@ -250,6 +253,60 @@ async function showSameName(core, el, myId) {
   }));
 }
 
+// ---------- dữ liệu dựng sẵn ----------
+function drawStatic(street) {
+  drawStreet(street.g.map((g) => ({ geometry: toLatLngs(g).map(([lat, lon]) => ({ lat, lon })) })));
+}
+
+function sameHtml(core) {
+  const list = sameNameList(core);
+  if (!list) return '';
+  const total = list.reduce((s, [, c]) => s + c, 0);
+  return `<h3>Đường cùng tên ở nơi khác</h3>
+    <p class="small">${list.length} tỉnh, thành có đường tên "${esc(core)}" (${total} đoạn trong OpenStreetMap). Số đoạn là số mảnh đường trong dữ liệu, không phải số con đường.</p>
+    <ul class="list">${list.map(([p, c]) => `<li>${esc(p)} <span class="small">${c} đoạn</span></li>`).join('')}</ul>
+    <p><button id="same-map">Hiện các đường này trên bản đồ</button></p>`;
+}
+
+async function showStatic(street, myId) {
+  drawStatic(street);
+  const p = street.q ? data.people[street.q] : null;
+  const built = data.meta?.built ? new Date(data.meta.built).toLocaleDateString('vi-VN') : '';
+  panel.innerHTML = `<h2>${esc(street.n)}</h2><div id="who"></div><div id="same">${sameHtml(street.c)}</div>
+    <p class="small">Dữ liệu dựng sẵn ngày ${esc(built)}, cập nhật mỗi tuần.</p>`;
+  const whoEl = panel.querySelector('#who');
+  const sameBtn = panel.querySelector('#same-map');
+  if (sameBtn) sameBtn.addEventListener('click', () => showSameName(street.c, panel.querySelector('#same'), requestId));
+  if (!sameHtml(street.c)) {
+    const sameEl = panel.querySelector('#same');
+    sameEl.innerHTML = `<h3>Đường cùng tên ở nơi khác</h3><button id="find-same">Tìm đường "${esc(street.c)}" trên cả nước</button>`;
+    sameEl.querySelector('#find-same').addEventListener('click', () => showSameName(street.c, sameEl, requestId));
+  }
+  if (!p) {
+    whoEl.innerHTML = `<p class="hint">Chưa tìm thấy "${esc(street.c)}" là người hay sự kiện nào trên Wikidata. Có thể tên đường đặt theo địa danh.</p>`;
+    return;
+  }
+  const badge = p.s === 'osm'
+    ? '<span class="badge osm">Gắn sẵn trong OpenStreetMap</span>'
+    : '<span class="badge auto">Khớp tự động theo tên, chưa kiểm, có thể sai</span>';
+  whoEl.innerHTML = `<h3>Tên đường mang</h3>${badge}<p class="small"><span class="spin"></span>Đang tải tóm tắt…</p>`;
+  let html;
+  try {
+    html = await personHtml({ id: street.q, label: p.l, desc: p.d, years: p.y, viwiki: p.wp, img: p.img });
+  } catch (e) {
+    if (e instanceof Superseded) return;
+    html = `<div class="who"><div><div class="name">${esc(p.l)}</div><div class="years">${esc(p.y)}</div><div class="desc">${esc(p.d)}</div></div></div>`;
+  }
+  if (myId !== requestId) return;
+  whoEl.innerHTML = `<h3>Tên đường mang</h3>${badge}${html}<div id="extra"></div>`;
+  afterPerson(street, p, whoEl.querySelector('#extra'));
+}
+
+// Chỗ để các phần sau gắn thêm (loại nhân vật, góp sửa).
+function afterPerson() {}
+
+let baseReady = loadBase();
+
 // ---------- sự kiện ----------
 map.on('click', async (ev) => {
   const myId = newRequest();
@@ -259,6 +316,20 @@ map.on('click', async (ev) => {
   }
   panel.innerHTML = '<p><span class="spin"></span>Đang tìm con đường ở chỗ bạn bấm…</p>';
   try {
+    await baseReady;
+    const city = data.meta ? cityAt(ev.latlng.lat, ev.latlng.lng) : null;
+    if (city) {
+      const streets = await loadCity(city);
+      if (myId !== requestId) return;
+      const r = map.getZoom() >= 17 ? 20 : map.getZoom() >= 16 ? 35 : 60;
+      const st = streets && nearestStreet(streets, ev.latlng.lat, ev.latlng.lng, r);
+      if (st) { await showStatic(st, myId); return; }
+      if (streets) {
+        streetLayer.clearLayers();
+        panel.innerHTML = '<p class="hint">Chỗ này không có đường mang tên người hay sự kiện (ngõ, hẻm, đường số không có trong dữ liệu). Thử bấm sát vào một con đường khác.</p>';
+        return;
+      }
+    }
     const radius = map.getZoom() >= 17 ? 20 : map.getZoom() >= 16 ? 35 : 60;
     const j = await overpass(nearbyQuery(ev.latlng.lat, ev.latlng.lng, radius));
     if (myId !== requestId) return;
