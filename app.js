@@ -4,7 +4,7 @@ import {
   entityDescription, isHuman, lifeYears, wikiUrl,
   commonsThumb, CATEGORIES, romanCentury,
 } from './lib.js?v=10';
-import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data, nomPlaces, findStreet } from './data.js?v=10';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data, nomPlaces, findStreet, nearestPoint } from './data.js?v=10';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -324,14 +324,17 @@ async function showNom(street, el, myId) {
     <p class="small">Xem hoành phi, câu đối chữ Hán, chữ Nôm ở nơi đó.</p>`;
 }
 
-// Mở thẳng một con đường từ địa chỉ trang, ví dụ ?w=136528937 (mã đường OpenStreetMap trong dữ liệu dựng sẵn).
+// Mở thẳng một con đường từ địa chỉ trang, ví dụ ?w=136528937&ll=21.03,105.85
+// (mã đường OpenStreetMap trong dữ liệu dựng sẵn; ll là điểm cần xem, để chọn đúng đoạn khi đường có nhiều đoạn).
 async function openFromUrl() {
-  const w = Number(new URLSearchParams(globalThis.location?.search || '').get('w'));
+  const q = new URLSearchParams(globalThis.location?.search || '');
+  const w = Number(q.get('w'));
+  const ll = (q.get('ll') || '').split(',').map(Number);
   if (!w || !data.meta) return;
   for (const key of Object.keys(data.meta.cities || {})) {
     const st = findStreet(await loadCity(key), w);
     if (!st) continue;
-    map.setView([(st.box[0] + st.box[2]) / 2, (st.box[1] + st.box[3]) / 2], 17);
+    map.setView(ll.length === 2 && ll.every(Number.isFinite) ? nearestPoint(st, ll[0], ll[1]) : [st.g[0][0], st.g[0][1]], 17);
     await showStatic(st, newRequest());
     return;
   }

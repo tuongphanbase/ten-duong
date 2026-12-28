@@ -102,6 +102,16 @@ export function nomPlaces(links, street, near = 500) {
   return out.sort((a, b) => (a.loai === 'gan') - (b.loai === 'gan') || a.m - b.m);
 }
 
+// Đỉnh của con đường gần một điểm nhất (một con đường có thể gồm nhiều đoạn ở xa nhau).
+export function nearestPoint(street, lat, lon) {
+  let best = [street.g[0][0], street.g[0][1]], bd = Infinity;
+  for (const g of street.g) for (let i = 0; i < g.length; i += 2) {
+    const d = (g[i] - lat) ** 2 + ((g[i + 1] - lon) * Math.cos((lat * Math.PI) / 180)) ** 2;
+    if (d < bd) { bd = d; best = [g[i], g[i + 1]]; }
+  }
+  return best;
+}
+
 export function findStreet(streets, w) {
   return streets?.find((s) => s.w === w) || null;
 }

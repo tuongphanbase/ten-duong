@@ -11,7 +11,7 @@ function el(id) {
 globalThis.document = { getElementById: el, querySelectorAll: () => [] };
 globalThis.window = { addEventListener() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.location = { search: '?w=7' };
+globalThis.location = { search: '?w=7&ll=21.0307,105.8523' };
 const views = [];
 const layer = () => ({ addTo() { return this; }, clearLayers() {}, bindTooltip() { return this; }, setStyle() { return this; }, on() { return this; } });
 globalThis.L = {
@@ -23,7 +23,7 @@ const files = {
   'data/meta.json': { built: '2026-12-27T19:30:00Z', cities: { hn: { name: 'Hà Nội', streets: 1, matched: 1 } }, people: 1 },
   'data/people.json': { Q1: { l: 'Nguyễn Văn Siêu', d: 'nhà thơ', y: '1799 – 1872', cat: 'van', cen: 18, s: 'osm', wp: 'Nguyễn Văn Siêu' } },
   'data/same.json': {},
-  'data/streets-hn.json': { city: 'hn', streets: [{ n: 'Phố Nguyễn Siêu', c: 'Nguyễn Siêu', w: 7, q: 'Q1', s: 'osm', g: [[21.036, 105.852, 21.037, 105.853]] }] },
+  'data/streets-hn.json': { city: 'hn', streets: [{ n: 'Phố Nguyễn Siêu', c: 'Nguyễn Siêu', w: 7, q: 'Q1', s: 'osm', g: [[20.9, 105.7, 20.91, 105.71], [21.036, 105.852, 21.037, 105.853]] }] },
   'https://tuongphanbase.github.io/ban-do-chu-nom/lien-ket.json': { noi: [
     { id: 'ngoc-son', ten: 'Đền Ngọc Sơn và Tháp Bút', lat: 21.0307, lon: 105.8523, duong: [{ w: 999, q: 'Q1', c: 'Nguyễn Siêu', loai: 'trang', vi_sao: 'Trang ghi: “Tháp dựng năm 1865, do Nguyễn Văn Siêu đứng ra xây.”' }] },
     { id: 'chua-xa', ten: 'Chùa Xa', lat: 21.2, lon: 105.6, duong: [] },
@@ -42,7 +42,7 @@ test('?w= mở thẳng con đường và hiện nơi liên quan trên Bản đ�
   await import('../app.js');
   for (let i = 0; i < 20 && !el('nom').innerHTML; i++) await new Promise((r) => setTimeout(r, 10));
   assert.match(el('panel-body').innerHTML, /Phố Nguyễn Siêu/);
-  assert.deepEqual(views.at(-1)[1], 17);
+  assert.deepEqual(views.at(-1), [[21.036, 105.852], 17], 'tới đoạn gần nơi được chỉ, không phải đoạn đầu');
   const nom = el('nom').innerHTML;
   assert.match(nom, /Bản đồ chữ Nôm/);
   assert.match(nom, /ban-do-chu-nom\/#ngoc-son/);
