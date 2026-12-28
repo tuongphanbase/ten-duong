@@ -3,8 +3,8 @@ import {
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
   commonsThumb, CATEGORIES, romanCentury,
-} from './lib.js?v=10';
-import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data, nomPlaces, findStreet, nearestPoint } from './data.js?v=10';
+} from './lib.js?v=11';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data, nomPlaces, findStreet, nearestPoint } from './data.js?v=11';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
