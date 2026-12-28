@@ -3,8 +3,8 @@ import {
   parseSameName, nearestWay, wayByIdQuery, etymologyIds, rankCandidates, entityLabel,
   entityDescription, isHuman, lifeYears, wikiUrl,
   commonsThumb, CATEGORIES, romanCentury,
-} from './lib.js?v=9';
-import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data } from './data.js?v=9';
+} from './lib.js?v=10';
+import { loadBase, loadCity, cityAt, nearestStreet, sameNameList, toLatLngs, data, nomPlaces, findStreet } from './data.js?v=10';
 
 const OVERPASS = [
   'https://overpass-api.de/api/interpreter',
@@ -12,6 +12,7 @@ const OVERPASS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 const WD = 'https://www.wikidata.org/w/api.php';
+const NOM = 'https://tuongphanbase.github.io/ban-do-chu-nom/';
 const CITIES = {
   hn: { c: [21.0285, 105.8542], z: 15 },
   hcm: { c: [10.7769, 106.7009], z: 15 },
@@ -273,9 +274,10 @@ async function showStatic(street, myId) {
   drawStatic(street);
   const p = street.q ? data.people[street.q] : null;
   const built = data.meta?.built ? new Date(data.meta.built).toLocaleDateString('vi-VN') : '';
-  panel.innerHTML = `<p class="small"><button id="back">← Tổng quan</button></p><h2>${esc(street.n)}</h2><div id="who"></div><div id="same">${sameHtml(street.c)}</div>
+  panel.innerHTML = `<p class="small"><button id="back">← Tổng quan</button></p><h2>${esc(street.n)}</h2><div id="who"></div><div id="nom"></div><div id="same">${sameHtml(street.c)}</div>
     <p class="small">Dữ liệu dựng sẵn ngày ${esc(built)}, cập nhật mỗi tuần.</p>`;
   const whoEl = panel.querySelector('#who');
+  showNom(street, panel.querySelector('#nom'), myId);
   panel.querySelector('#back').addEventListener('click', showOverview);
   const sameBtn = panel.querySelector('#same-map');
   if (sameBtn) sameBtn.addEventListener('click', () => showSameName(street.c, panel.querySelector('#same'), requestId));
@@ -302,6 +304,39 @@ async function showStatic(street, myId) {
   if (myId !== requestId) return;
   whoEl.innerHTML = `<h3>Tên đường mang</h3>${badge}${html}<div id="extra"></div>`;
   afterPerson(street, p, whoEl.querySelector('#extra'));
+}
+
+// ---------- nối với Bản đồ chữ Nôm (đình chùa có hoành phi, câu đối) ----------
+let nomLinks = null;
+function loadNom() {
+  if (!nomLinks) nomLinks = fetch(NOM + 'lien-ket.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return nomLinks;
+}
+const meters = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
+
+async function showNom(street, el, myId) {
+  if (!el) return;
+  const list = nomPlaces(await loadNom(), street);
+  if (myId !== requestId || !list.length) return;
+  el.innerHTML = `<h3>Trên Bản đồ chữ Nôm</h3><ul class="list">${list.map((p) => `<li><a href="${NOM}#${esc(p.id)}" target="_blank" rel="noopener">${esc(p.ten)}</a> <span class="small">cách ${meters(p.m)}</span><br>
+    ${p.loai === 'gan' ? '<span class="small">Ở gần, chưa chắc liên quan.</span>'
+    : `<span class="small">${esc(p.vi_sao)}</span> <span class="badge auto">${p.loai === 'chung' ? 'Theo hiểu biết chung, chưa đối chiếu nguồn' : 'Ghép tự động, chưa kiểm'}</span>`}</li>`).join('')}</ul>
+    <p class="small">Xem hoành phi, câu đối chữ Hán, chữ Nôm ở nơi đó.</p>`;
+}
+
+// Mở thẳng một con đường từ địa chỉ trang, ví dụ ?w=136528937 (mã đường OpenStreetMap trong dữ liệu dựng sẵn).
+async function openFromUrl() {
+  const w = Number(new URLSearchParams(globalThis.location?.search || '').get('w'));
+  if (!w || !data.meta) return;
+  for (const key of Object.keys(data.meta.cities || {})) {
+    const st = findStreet(await loadCity(key), w);
+    if (!st) continue;
+    map.setView([(st.box[0] + st.box[2]) / 2, (st.box[1] + st.box[3]) / 2], 17);
+    await showStatic(st, newRequest());
+    return;
+  }
+  panel.innerHTML = '<p class="hint">Không thấy con đường này trong dữ liệu dựng sẵn. Có thể dữ liệu vừa được dựng lại. Bấm vào con đường trên bản đồ để xem.</p><p class="small"><button id="back">← Tổng quan</button></p>';
+  panel.querySelector('#back').addEventListener('click', showOverview);
 }
 
 // ---------- loại nhân vật và góp sửa trên OpenStreetMap ----------
@@ -437,6 +472,7 @@ baseReady.then((meta) => {
   showOverview();
   const c = map.getCenter();
   drawCity(cityAt(c.lat, c.lng) || 'hn');
+  return openFromUrl();
 });
 map.on('moveend', () => {
   if (!data.meta) return;

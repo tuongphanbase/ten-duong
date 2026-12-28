@@ -10,6 +10,7 @@ Trang: https://tuongphanbase.github.io/ten-duong/
 - **Tô màu theo loại nhân vật:** vua chúa, tướng lĩnh, nhà văn nghệ sĩ, nhà khoa học, chính khách, nhân vật khác, sự kiện; bật tắt từng loại, lọc đường mang tên phụ nữ, số liệu mỗi thành phố. Loại được đoán tự động từ mô tả và nghề nghiệp trên Wikidata.
 - **Dòng thời gian:** bấm một thế kỷ để chỉ sáng các đường của thời kỳ đó.
 - **Đố vui** (`quiz.html`): đoán tên đường từ ảnh và mô tả, viết kiểu ES5 để chạy trên trình duyệt Kindle.
+- **Nối với [Bản đồ chữ Nôm](https://tuongphanbase.github.io/ban-do-chu-nom/):** bấm một con đường liên quan tới đình chùa trên bản đồ đó (trùng tên người hay tên nơi, người ghi tay, hoặc chỉ ở gần trong 500 m) thì thấy nơi đó, kèm lý do và nhãn "chưa kiểm". Danh sách lấy từ tệp `lien-ket.json` của trang kia, đọc một lần mỗi lượt xem. Trang kia cũng mở thẳng một con đường ở đây bằng địa chỉ `?w=<mã đường>`.
 - **Góp sửa:** chỗ khớp tự động có nút mở trình sửa OpenStreetMap để thêm thẻ `name:etymology:wikidata`.
 
 ## Dữ liệu lấy từ đâu

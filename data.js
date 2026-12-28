@@ -1,5 +1,5 @@
 // Dữ liệu dựng sẵn (thư mục data/, cập nhật mỗi tuần bằng GitHub Actions).
-import { fold } from './lib.js?v=9';
+import { fold } from './lib.js?v=10';
 
 export const CITY_BOX = {
   hn: [20.53, 105.28, 21.39, 106.03],
@@ -74,6 +74,36 @@ export function nearestStreet(streets, lat, lon, radius) {
     }
   }
   return best;
+}
+
+// Khoảng cách (mét) từ một điểm tới con đường gần nhất trong dữ liệu dựng sẵn.
+export function streetDistance(street, lat, lon) {
+  let bd = Infinity;
+  for (const g of street.g) {
+    if (g.length === 2) bd = Math.min(bd, segDist(lat, lon, g[0], g[1], g[0], g[1]));
+    for (let i = 2; i < g.length; i += 2) bd = Math.min(bd, segDist(lat, lon, g[i - 2], g[i - 1], g[i], g[i + 1]));
+  }
+  return bd;
+}
+
+// Các nơi trên Bản đồ chữ Nôm có liên quan tới một con đường.
+// links: tệp lien-ket.json của trang đó. Ghép theo mã đường, theo người mang tên (mã Wikidata),
+// hoặc theo tên đường khi đường ở gần nơi đó; thêm các nơi chỉ ở gần (trong bán kính near mét).
+export function nomPlaces(links, street, near = 500) {
+  if (!links?.noi) return [];
+  const out = [];
+  for (const n of links.noi) {
+    const m = streetDistance(street, n.lat, n.lon);
+    const hit = (n.duong || []).find((d) => d.w === street.w || (d.q && d.q === street.q)
+      || (fold(d.c) === fold(street.c) && m < 3000));
+    if (hit) out.push({ id: n.id, ten: n.ten, m, loai: hit.loai, vi_sao: hit.vi_sao });
+    else if (m <= near) out.push({ id: n.id, ten: n.ten, m, loai: 'gan', vi_sao: '' });
+  }
+  return out.sort((a, b) => (a.loai === 'gan') - (b.loai === 'gan') || a.m - b.m);
+}
+
+export function findStreet(streets, w) {
+  return streets?.find((s) => s.w === w) || null;
 }
 
 export function sameNameList(core) {

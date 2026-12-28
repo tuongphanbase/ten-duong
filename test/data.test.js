@@ -100,3 +100,19 @@ test('loại phim, sách khỏi ứng viên; nhóm người (Hai Bà Trưng) là
   assert.deepEqual(rankCandidates([film], 'Điện Biên Phủ', ['Q9']), []);
   assert.equal(categorize({ claims: { P31: [claim('Q16334295')] }, descriptions: { vi: { value: 'lãnh tụ khởi nghĩa' } } }), 'nguoi');
 });
+
+test('nomPlaces ghép theo mã đường, người, tên gần, và nơi ở gần', async () => {
+  const { nomPlaces, findStreet } = await import('../data.js');
+  const st = { w: 5, c: 'Quán Thánh', q: null, g: [[21.043, 105.836, 21.0432, 105.8365]] };
+  const links = { noi: [
+    { id: 'a', ten: 'Đền A', lat: 21.0431, lon: 105.8367, duong: [{ w: 99, c: 'Quán Thánh', loai: 'trang', vi_sao: 'trùng tên' }] },
+    { id: 'b', ten: 'Chùa B', lat: 21.044, lon: 105.837, duong: [] },
+    { id: 'c', ten: 'Đình C', lat: 20.9, lon: 105.9, duong: [{ w: 98, c: 'Quán Thánh', loai: 'trang', vi_sao: 'trùng tên ở xa' }] },
+    { id: 'd', ten: 'Đình D', lat: 20.9, lon: 105.9, duong: [{ w: 5, c: 'Khác', loai: 'chung', vi_sao: 'ghi tay' }] },
+  ] };
+  const r = nomPlaces(links, st);
+  assert.deepEqual(r.map((x) => [x.id, x.loai]), [['a', 'trang'], ['d', 'chung'], ['b', 'gan']]);
+  assert.deepEqual(nomPlaces(null, st), []);
+  assert.equal(findStreet([st], 5), st);
+  assert.equal(findStreet([st], 6), null);
+});
