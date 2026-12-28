@@ -82,6 +82,18 @@ test('buildQuiz: mỗi người một câu, bỏ sự kiện và người không
   assert.equal(q[0].img, 'a.jpg');
 });
 
+test('loại truyện tranh, trò chơi, loạt phim dù Wikidata thiếu loại', async () => {
+  const { rankCandidates, looksLikeWork } = await import('../lib.js');
+  const manga = { id: 'Q8', labels: { vi: { value: 'Điện Biên Phủ' } }, descriptions: { en: { value: 'Japanese manga series' } }, claims: { P31: [claim('Q99999999')] } };
+  const battle = { id: 'Q7', labels: { vi: { value: 'Điện Biên Phủ' } }, descriptions: { vi: { value: 'trận đánh năm 1954' } }, claims: { P31: [claim('Q178561')] }, sitelinks: { viwiki: {} } };
+  assert.deepEqual(rankCandidates([manga, battle], 'Điện Biên Phủ', ['Q8', 'Q7']).map((e) => e.id), ['Q7']);
+  assert.equal(looksLikeWork('2021 video game'), true);
+  assert.equal(looksLikeWork('war film series'), true);
+  assert.equal(looksLikeWork('filmmaker'), false);
+  assert.equal(looksLikeWork('Song dynasty person'), false);
+  assert.equal(looksLikeWork('chính sách Đổi Mới'), false);
+});
+
 test('loại phim, sách khỏi ứng viên; nhóm người (Hai Bà Trưng) là nhân vật', async () => {
   const { rankCandidates } = await import('../lib.js');
   const film = { id: 'Q9', labels: { vi: { value: 'Điện Biên Phủ' } }, descriptions: { en: { value: '1992 French film' } }, claims: { P31: [claim('Q11424')] } };

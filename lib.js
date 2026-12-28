@@ -163,7 +163,15 @@ const BAD_TYPES = new Set([
   // tác phẩm, tổ chức, loài: không phải thứ tên đường mang
   'Q11424', 'Q24862', 'Q7725634', 'Q571', 'Q47461344', 'Q7366', 'Q482994', 'Q134556', 'Q5398426', 'Q21191270',
   'Q13442814', 'Q4830453', 'Q43229', 'Q215380', 'Q41298', 'Q1002697', 'Q11032', 'Q16521', 'Q7187', 'Q8054', 'Q105543609',
+  // truyện tranh, trò chơi, loạt phim
+  'Q21198342', 'Q8274', 'Q1004', 'Q747381', 'Q7889', 'Q24856', 'Q63952888', 'Q202866', 'Q277759',
 ]);
+
+// Mô tả cho thấy đây là một tác phẩm (phim, truyện, trò chơi...), dùng khi Wikidata thiếu loại.
+const WORK_DESC = /(^|[^a-z])(manga|anime|film|films|movie|video game|novel|album|television|tv series|comic|comics|book|opera|painting|phim|truyen tranh|tieu thuyet|tro choi|bai hat)([^a-z]|$)/;
+export function looksLikeWork(desc) {
+  return WORK_DESC.test(fold(desc || ''));
+}
 
 function claimIds(entity, prop) {
   return (entity.claims?.[prop] || [])
@@ -207,6 +215,7 @@ export function scoreCandidate(entity, core, rank = 0) {
   if (types.some((t) => PLACE_TYPES.has(t))) return -50;
   let s = 0;
   const human = types.includes('Q5');
+  if (!human && looksLikeWork(entityDescription(entity))) return -100;
   if (human) s += 10;
   if (entity.sitelinks?.viwiki) s += 3;
   const want = fold(core);
